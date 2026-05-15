@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef, useCallback, useEffect } from 'react'
-import { useLayerStore } from './hooks/useLayerStore'
+import { useLayerStore, LayerData } from './hooks/useLayerStore'
 
 interface SliderProps {
   label: string
@@ -148,12 +148,55 @@ function useDraggable(initialX: number, initialY: number) {
   return { pos, onMouseDown }
 }
 
+const btnStyle: React.CSSProperties = {
+  background: 'rgba(255,255,255,0.06)',
+  border: '1px solid rgba(255,255,255,0.1)',
+  borderRadius: 4,
+  color: '#aaa',
+  fontSize: 10,
+  padding: '3px 8px',
+  cursor: 'pointer',
+  transition: 'all 0.15s',
+}
+
 export default function ControlPanel() {
   const [collapsed, setCollapsed] = useState(false)
-  const { layers, toggleLayer, updateConfig } = useLayerStore()
+  const { layers, toggleLayer, updateConfig, importLayers } = useLayerStore()
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const plasma = layers.plasmaSphere
   const ghost = layers.ghostlySphere
   const particle = layers.particleSphere
+
+  const handleExport = useCallback(() => {
+    const json = JSON.stringify(layers, null, 2)
+    const blob = new Blob([json], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'sphere-preset.json'
+    a.click()
+    URL.revokeObjectURL(url)
+  }, [layers])
+
+  const handleImport = useCallback(() => {
+    fileInputRef.current?.click()
+  }, [])
+
+  const onFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = (ev) => {
+      try {
+        const data = JSON.parse(ev.target?.result as string) as LayerData
+        importLayers(data)
+      } catch {
+        alert('Invalid preset file')
+      }
+    }
+    reader.readAsText(file)
+    e.target.value = ''
+  }, [importLayers])
 
   const { pos, onMouseDown } = useDraggable(
     typeof window !== 'undefined' ? window.innerWidth - 330 : 600,
@@ -227,6 +270,18 @@ export default function ControlPanel() {
               Layer Controls
             </span>
             <span style={{ fontSize: 11, color: '#555', letterSpacing: 1 }}>⠿ drag</span>
+          </div>
+
+          <div style={{ display: 'flex', gap: 6, padding: '6px 16px 0', flexShrink: 0 }}>
+            <button onClick={handleExport} style={btnStyle}>Export JSON</button>
+            <button onClick={handleImport} style={btnStyle}>Import JSON</button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={onFileChange}
+              style={{ display: 'none' }}
+            />
           </div>
 
           <div style={{ padding: 16, overflowY: 'auto', flex: 1 }}>

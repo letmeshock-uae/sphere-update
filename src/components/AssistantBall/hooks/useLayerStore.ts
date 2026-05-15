@@ -46,17 +46,20 @@ export interface ParticleSphereConfig {
   noiseAmount: number
 }
 
+export type LayerData = {
+  plasmaSphere: { visible: boolean; config: PlasmaSphereConfig }
+  ghostlySphere: { visible: boolean; config: GhostlySphereConfig }
+  particleSphere: { visible: boolean; config: ParticleSphereConfig }
+}
+
 interface LayerStore {
-  layers: {
-    plasmaSphere: { visible: boolean; config: PlasmaSphereConfig }
-    ghostlySphere: { visible: boolean; config: GhostlySphereConfig }
-    particleSphere: { visible: boolean; config: ParticleSphereConfig }
-  }
-  toggleLayer: (name: keyof LayerStore['layers']) => void
-  updateConfig: <K extends keyof LayerStore['layers']>(
+  layers: LayerData
+  toggleLayer: (name: keyof LayerData) => void
+  updateConfig: <K extends keyof LayerData>(
     layer: K,
-    patch: Partial<LayerStore['layers'][K]['config']>
+    patch: Partial<LayerData[K]['config']>
   ) => void
+  importLayers: (data: LayerData) => void
 }
 
 const defaultPlasmaSphere: PlasmaSphereConfig = {
@@ -125,6 +128,23 @@ export const useLayerStore = create<LayerStore>((set) => ({
         [layer]: {
           ...s.layers[layer],
           config: { ...s.layers[layer].config, ...patch },
+        },
+      },
+    })),
+  importLayers: (data) =>
+    set(() => ({
+      layers: {
+        plasmaSphere: {
+          visible: data.plasmaSphere?.visible ?? true,
+          config: { ...defaultPlasmaSphere, ...data.plasmaSphere?.config },
+        },
+        ghostlySphere: {
+          visible: data.ghostlySphere?.visible ?? true,
+          config: { ...defaultGhostlySphere, ...data.ghostlySphere?.config },
+        },
+        particleSphere: {
+          visible: data.particleSphere?.visible ?? true,
+          config: { ...defaultParticleSphere, ...data.particleSphere?.config },
         },
       },
     })),
