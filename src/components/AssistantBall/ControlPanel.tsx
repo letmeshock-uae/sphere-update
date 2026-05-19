@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef, useCallback, useEffect } from 'react'
-import { useLayerStore, LayerData } from './hooks/useLayerStore'
+import { useLayerStore, ExportData, PRESETS } from './hooks/useLayerStore'
 
 interface SliderProps {
   label: string
@@ -161,14 +161,15 @@ const btnStyle: React.CSSProperties = {
 
 export default function ControlPanel() {
   const [collapsed, setCollapsed] = useState(false)
-  const { layers, toggleLayer, updateConfig, importLayers } = useLayerStore()
+  const { layers, bobbing, activePreset, toggleLayer, updateConfig, updateBobbing, loadPreset, importAll } = useLayerStore()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const plasma = layers.plasmaSphere
   const ghost = layers.ghostlySphere
   const particle = layers.particleSphere
 
   const handleExport = useCallback(() => {
-    const json = JSON.stringify(layers, null, 2)
+    const data: ExportData = { layers, bobbing }
+    const json = JSON.stringify(data, null, 2)
     const blob = new Blob([json], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -176,7 +177,7 @@ export default function ControlPanel() {
     a.download = 'sphere-preset.json'
     a.click()
     URL.revokeObjectURL(url)
-  }, [layers])
+  }, [layers, bobbing])
 
   const handleImport = useCallback(() => {
     fileInputRef.current?.click()
@@ -188,15 +189,16 @@ export default function ControlPanel() {
     const reader = new FileReader()
     reader.onload = (ev) => {
       try {
-        const data = JSON.parse(ev.target?.result as string) as LayerData
-        importLayers(data)
+        const raw = JSON.parse(ev.target?.result as string)
+        const data: ExportData = raw.layers ? raw : { layers: raw, bobbing: {} }
+        importAll(data)
       } catch {
         alert('Invalid preset file')
       }
     }
     reader.readAsText(file)
     e.target.value = ''
-  }, [importLayers])
+  }, [importAll])
 
   const { pos, onMouseDown } = useDraggable(
     typeof window !== 'undefined' ? window.innerWidth - 330 : 600,
@@ -204,7 +206,7 @@ export default function ControlPanel() {
   )
 
   return (
-    <>
+    <div data-no-bg-drag>
       <button
         onClick={() => setCollapsed(!collapsed)}
         style={{
@@ -272,9 +274,23 @@ export default function ControlPanel() {
             <span style={{ fontSize: 11, color: '#555', letterSpacing: 1 }}>⠿ drag</span>
           </div>
 
-          <div style={{ display: 'flex', gap: 6, padding: '6px 16px 0', flexShrink: 0 }}>
-            <button onClick={handleExport} style={btnStyle}>Export JSON</button>
-            <button onClick={handleImport} style={btnStyle}>Import JSON</button>
+          <div style={{ display: 'flex', gap: 6, padding: '6px 16px 0', flexShrink: 0, flexWrap: 'wrap' }}>
+            {PRESETS.map((_, i) => (
+              <button
+                key={i}
+                onClick={() => loadPreset(i)}
+                style={{
+                  ...btnStyle,
+                  background: activePreset === i ? 'rgba(79,195,247,0.2)' : btnStyle.background,
+                  border: activePreset === i ? '1px solid rgba(79,195,247,0.4)' : btnStyle.border,
+                  color: activePreset === i ? '#4fc3f7' : btnStyle.color,
+                }}
+              >
+                Preset {i + 1}
+              </button>
+            ))}
+            <button onClick={handleExport} style={btnStyle}>Export</button>
+            <button onClick={handleImport} style={btnStyle}>Import</button>
             <input
               ref={fileInputRef}
               type="file"
@@ -298,6 +314,10 @@ export default function ControlPanel() {
               <ColorPicker label="mid" value={plasma.config.colorMid} onChange={(v) => updateConfig('plasmaSphere', { colorMid: v })} />
               <ColorPicker label="bright" value={plasma.config.colorBright} onChange={(v) => updateConfig('plasmaSphere', { colorBright: v })} />
               <ColorPicker label="shell" value={plasma.config.shellColor} onChange={(v) => updateConfig('plasmaSphere', { shellColor: v })} />
+              <ColorPicker label="inner shell" value={plasma.config.shellBackColor} onChange={(v) => updateConfig('plasmaSphere', { shellBackColor: v })} />
+              <Slider label="inner opacity" value={plasma.config.shellBackOpacity} min={0} max={1} step={0.01} onChange={(v) => updateConfig('plasmaSphere', { shellBackOpacity: v })} />
+              <Slider label="bg blur" value={plasma.config.bgBlur} min={0} max={40} step={1} onChange={(v) => updateConfig('plasmaSphere', { bgBlur: v })} />
+              <Slider label="blur size %" value={plasma.config.bgBlurSize} min={20} max={200} step={1} onChange={(v) => updateConfig('plasmaSphere', { bgBlurSize: v })} />
             </Section>
 
             <Section title="Layer 2 · Ghostly Sphere" visible={ghost.visible} onToggle={() => toggleLayer('ghostlySphere')}>
@@ -308,6 +328,71 @@ export default function ControlPanel() {
               <Slider label="delay step" value={ghost.config.delayStep} min={0.01} max={0.2} step={0.01} onChange={(v) => updateConfig('ghostlySphere', { delayStep: v })} />
               <Slider label="opacity step" value={ghost.config.opacityStep} min={0.002} max={0.03} step={0.001} onChange={(v) => updateConfig('ghostlySphere', { opacityStep: v })} />
               <Slider label="border" value={ghost.config.borderWidth} min={1} max={4} step={1} onChange={(v) => updateConfig('ghostlySphere', { borderWidth: v })} />
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+                <span style={{ minWidth: 90, color: '#aaa' }}>color mode</span>
+                <button
+                  onClick={() => updateConfig('ghostlySphere', {
+                    color: ghost.config.color ? '' : '#4fc3f7'
+                  })}
+                  style={{
+                    background: ghost.config.color ? 'rgba(79,195,247,0.15)' : 'rgba(255,255,255,0.05)',
+                    border: '1px solid rgba(255,255,255,0.1)',
+                    borderRadius: 4,
+                    color: ghost.config.color ? '#4fc3f7' : '#666',
+                    fontSize: 10,
+                    padding: '2px 8px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {ghost.config.color ? 'CUSTOM' : 'RAINBOW'}
+                </button>
+              </label>
+              {ghost.config.color && (
+                <ColorPicker
+                  label="ring color"
+                  value={ghost.config.color}
+                  onChange={(v) => updateConfig('ghostlySphere', { color: v })}
+                />
+              )}
+              {!ghost.config.color && (
+                <>
+                  <div style={{ marginTop: 4, paddingTop: 4, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                      <span style={{ fontSize: 11, color: '#666', letterSpacing: 0.5 }}>RAINBOW STOPS</span>
+                      <div style={{ display: 'flex', gap: 4 }}>
+                        <button
+                          onClick={() => {
+                            const colors = [...ghost.config.rainbowColors, '#ffffff']
+                            updateConfig('ghostlySphere', { rainbowColors: colors })
+                          }}
+                          style={{ ...btnStyle, padding: '1px 6px', fontSize: 12, lineHeight: 1 }}
+                        >+</button>
+                        {ghost.config.rainbowColors.length > 2 && (
+                          <button
+                            onClick={() => {
+                              const colors = ghost.config.rainbowColors.slice(0, -1)
+                              updateConfig('ghostlySphere', { rainbowColors: colors })
+                            }}
+                            style={{ ...btnStyle, padding: '1px 6px', fontSize: 12, lineHeight: 1 }}
+                          >−</button>
+                        )}
+                      </div>
+                    </div>
+                    {ghost.config.rainbowColors.map((c, idx) => (
+                      <ColorPicker
+                        key={idx}
+                        label={`stop ${idx + 1}`}
+                        value={c}
+                        onChange={(v) => {
+                          const colors = [...ghost.config.rainbowColors]
+                          colors[idx] = v
+                          updateConfig('ghostlySphere', { rainbowColors: colors })
+                        }}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
             </Section>
 
             <Section title="Layer 3 · Particle Sphere" visible={particle.visible} onToggle={() => toggleLayer('particleSphere')}>
@@ -358,9 +443,15 @@ export default function ControlPanel() {
               <Slider label="spring back" value={particle.config.returnStiffness} min={0.005} max={0.15} step={0.005} onChange={(v) => updateConfig('particleSphere', { returnStiffness: v })} />
               <Slider label="noise" value={particle.config.noiseAmount} min={0} max={3} step={0.1} onChange={(v) => updateConfig('particleSphere', { noiseAmount: v })} />
             </Section>
+
+            <Section title="Bobbing" visible={bobbing.enabled} onToggle={() => updateBobbing({ enabled: !bobbing.enabled })}>
+              <Slider label="amplitude" value={bobbing.amplitude} min={0} max={60} step={1} onChange={(v) => updateBobbing({ amplitude: v })} />
+              <Slider label="speed" value={bobbing.speed} min={0.1} max={3} step={0.1} onChange={(v) => updateBobbing({ speed: v })} />
+              <Slider label="easing" value={bobbing.easing} min={0.5} max={5} step={0.1} onChange={(v) => updateBobbing({ easing: v })} />
+            </Section>
           </div>
         </div>
       )}
-    </>
+    </div>
   )
 }

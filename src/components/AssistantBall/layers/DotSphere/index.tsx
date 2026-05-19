@@ -217,8 +217,8 @@ export default function PlasmaSphere({ size, config }: Props) {
       vertexShader: shellVertexShader,
       fragmentShader: shellFragmentShader,
       uniforms: {
-        uColor: { value: new Color(0x000055) },
-        uOpacity: { value: 0.3 },
+        uColor: { value: new Color(config.shellBackColor) },
+        uOpacity: { value: config.shellBackOpacity },
       },
       transparent: true,
       blending: AdditiveBlending,
@@ -311,6 +311,8 @@ export default function PlasmaSphere({ size, config }: Props) {
 
       shellFrontMat.uniforms.uColor.value.set(cfg.shellColor)
       shellFrontMat.uniforms.uOpacity.value = cfg.shellOpacity
+      shellBackMat.uniforms.uColor.value.set(cfg.shellBackColor)
+      shellBackMat.uniforms.uOpacity.value = cfg.shellBackOpacity
 
       pMat.uniforms.uTime.value = t
 
