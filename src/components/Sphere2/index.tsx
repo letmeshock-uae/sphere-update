@@ -670,7 +670,7 @@ export default function Sphere2() {
       }
 
       for (const key of Object.keys(currentParams) as (keyof StateParams)[]) {
-        (currentParams as Record<string, number>)[key] = lerp(
+        (currentParams as unknown as Record<string, number>)[key] = lerp(
           currentParams[key], targetParams[key], STATE_LERP
         )
       }
