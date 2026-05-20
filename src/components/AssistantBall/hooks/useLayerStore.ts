@@ -117,13 +117,13 @@ const defaultGhostlySphere: GhostlySphereConfig = {
 
 const defaultBobbing: BobbingConfig = {
   enabled: true,
-  amplitude: 12,
+  amplitude: 4,
   speed: 0.1,
   easing: 0.5,
 }
 
 const defaultParticleSphere: ParticleSphereConfig = {
-  scale: 0.48,
+  scale: 0.47,
   particleCount: 2000,
   sphereRadius: 8,
   particleSize: 0.08,
@@ -136,10 +136,10 @@ const defaultParticleSphere: ParticleSphereConfig = {
   lightnessRange: 0.3,
   jitter: 0.5,
   colorOverride: '#0055ff',
-  repelRadius: 0.9,
-  repelStrength: 1.2,
-  dampening: 0.88,
-  returnStiffness: 0.06,
+  repelRadius: 0.4,
+  repelStrength: 0.1,
+  dampening: 0.81,
+  returnStiffness: 0.01,
   noiseAmount: 0.4,
 }
 
